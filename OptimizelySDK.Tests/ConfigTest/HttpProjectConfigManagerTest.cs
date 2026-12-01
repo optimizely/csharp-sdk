@@ -217,6 +217,29 @@ namespace OptimizelySDK.Tests.DatafileManagement_Tests
         }
 
         [Test]
+        public void TestHttpConfigManagerEscapesSdkKeyInDatafileUrl()
+        {
+            var t = MockSendAsync(TestData.Datafile);
+
+            var httpManager = new HttpProjectConfigManager.Builder().WithSdkKey("key?x=1#frag")
+                .WithLogger(LoggerMock.Object)
+                .WithPollingInterval(TimeSpan.FromMilliseconds(1000))
+                .WithBlockingTimeoutPeriod(TimeSpan.FromMilliseconds(500))
+                .WithStartByDefault()
+                .Build(true);
+
+            t.Wait(1000);
+            // "?" and "#" in the key must stay part of the path, not start a query or a fragment.
+            HttpClientMock.Verify(_ => _.SendAsync(
+                It.Is<HttpRequestMessage>(requestMessage =>
+                    requestMessage.RequestUri.Host == "cdn.optimizely.com" &&
+                    requestMessage.RequestUri.Query == "" &&
+                    requestMessage.RequestUri.Fragment == ""
+                )));
+            httpManager.Dispose();
+        }
+
+        [Test]
         public void TestHttpConfigManagerRetrieveProjectConfigByFormat()
         {
             var t = MockSendAsync(TestData.Datafile);

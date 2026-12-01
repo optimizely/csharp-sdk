@@ -83,6 +83,9 @@ namespace OptimizelySDK.Event.Dispatcher
                     var json = logEvent.GetParamsAsJson();
                     var request = new HttpRequestMessage
                     {
+                        // The SDK builds logEvent.Url from its own list of Optimizely event
+                        // endpoints (EventFactory.EventEndpoints, chosen by region). It is not user input.
+                        // nosemgrep
                         RequestUri = new Uri(logEvent.Url),
                         Method = HttpMethod.Post,
                         // The Content-Type header applies to the Content, not the Request itself

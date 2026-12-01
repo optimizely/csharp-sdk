@@ -94,7 +94,12 @@ namespace OptimizelySDK.Tests
             var assembly = Assembly.GetExecutingAssembly();
             var resourceName = string.Format("OptimizelySDK.Tests.{0}", fileName);
 
+            // This is test code. The names passed to LoadJsonData are fixed strings in this class,
+            // and they select embedded resources of this assembly, not files on disk.
+            // nosemgrep
             using (var stream = assembly.GetManifestResourceStream(resourceName))
+            // The stream above is an embedded resource, not a path.
+            // nosemgrep
             using (var reader = new StreamReader(stream))
             {
                 return reader.ReadToEnd();

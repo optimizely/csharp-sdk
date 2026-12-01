@@ -600,6 +600,27 @@ namespace OptimizelySDK.Tests.CmabTests
         }
 
         [Test]
+        public void HashAttributesIsSha256OfAttributesSortedByKey()
+        {
+            var inOneOrder = new UserAttributes(new Dictionary<string, object>
+            {
+                { "a", 1 },
+                { "b", "x" },
+            });
+            var inOtherOrder = new UserAttributes(new Dictionary<string, object>
+            {
+                { "b", "x" },
+                { "a", 1 },
+            });
+
+            // SHA256 of the text {"a":1,"b":"x"}
+            const string expected =
+                "ecf9e98ec0641e23113ff3ce8bdc78d0ddd249886517fd4a7f68cc83d4e65667";
+            Assert.AreEqual(expected, DefaultCmabService.HashAttributes(inOneOrder));
+            Assert.AreEqual(expected, DefaultCmabService.HashAttributes(inOtherOrder));
+        }
+
+        [Test]
         public void LockStripingDistribution()
         {
             var testCases = new[]
