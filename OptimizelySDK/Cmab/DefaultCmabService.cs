@@ -272,10 +272,10 @@ namespace OptimizelySDK.Cmab
         }
 
         /// <summary>
-        /// Computes an MD5 hash of the user attributes for cache validation.
+        /// Computes a SHA256 hash of the user attributes for cache validation.
         /// </summary>
         /// <param name="attributes">The user attributes to hash.</param>
-        /// <returns>A hexadecimal MD5 hash string of the serialized attributes.</returns>
+        /// <returns>A hexadecimal SHA256 hash string of the serialized attributes.</returns>
         /// <remarks>
         /// Attributes are sorted by key before hashing to ensure consistent hashes regardless of
         /// the order in which attributes are provided. This allows cache hits when the same attributes
@@ -286,9 +286,9 @@ namespace OptimizelySDK.Cmab
             var ordered = attributes.OrderBy(kvp => kvp.Key).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
             var serialized = JsonConvert.SerializeObject(ordered);
 
-            using (var md5 = MD5.Create())
+            using (var sha256 = SHA256.Create())
             {
-                var hashBytes = md5.ComputeHash(Encoding.UTF8.GetBytes(serialized));
+                var hashBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(serialized));
                 var builder = new StringBuilder(hashBytes.Length * 2);
                 foreach (var b in hashBytes)
                 {

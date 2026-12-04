@@ -55,6 +55,9 @@ namespace OptimizelySDK.Event.Dispatcher
                 HttpWebResponse response = null;
                 try
                 {
+                    // The SDK builds logEvent.Url from its own list of Optimizely event endpoints
+                    // (EventFactory.EventEndpoints, chosen by region). It is not user input.
+                    // nosemgrep
                     request = (HttpWebRequest)WebRequest.Create(logEvent.Url);
                     request.UserAgent = "Optimizely-csharp-SDKv01";
                     request.Method = logEvent.HttpVerb;

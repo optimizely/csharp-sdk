@@ -18,6 +18,7 @@ jobs:
         with:
           # Full git history is needed to get a proper list of changed files
           fetch-depth: 0
+          persist-credentials: false
       - name: Run Super-Linter
         uses: github/super-linter@v7
         env:
@@ -40,6 +41,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@v1
       - name: Setup NuGet
@@ -104,6 +107,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Setup .NET
         uses: actions/setup-dotnet@v2
         with:
@@ -127,6 +132,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Setup .NET
         uses: actions/setup-dotnet@v2
         with:

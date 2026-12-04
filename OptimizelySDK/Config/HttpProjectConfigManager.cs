@@ -376,7 +376,10 @@ namespace OptimizelySDK.Config
                         ErrorHandler.HandleError(new Exception("SdkKey cannot be null"));
                     }
 
-                    Url = string.Format(Format, SdkKey);
+                    // The SDK key becomes part of the URL path. Escape it so a key with "/", "?" or
+                    // "#" cannot change which URL is requested. A null key becomes an empty value,
+                    // because the error handler above may not throw.
+                    Url = string.Format(Format, Uri.EscapeDataString(SdkKey ?? string.Empty));
                 }
 
                 if (IsPollingIntervalProvided && (Period.TotalMilliseconds <= 0 ||
