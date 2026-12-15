@@ -1,5 +1,5 @@
 ﻿/* 
- * Copyright 2017-2022, Optimizely
+ * Copyright 2017-2022, 2026, Optimizely
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -71,6 +71,32 @@ namespace OptimizelySDK.Tests.UtilsTests
         {
             var invalidDataFile = @"Some Randaom file";
             Assert.IsFalse(Validator.ValidateJSONSchema(invalidDataFile));
+        }
+
+        [Test]
+        public void TestValidateJsonSchemaValidRegionCmab()
+        {
+            Assert.IsTrue(Validator.ValidateJSONSchema(TestData.BuildCmabRegionFlagDatafile("EU")));
+        }
+
+        [Test]
+        public void TestValidateJsonSchemaInvalidRegionCmabTrafficAllocation()
+        {
+            var datafileJson =
+                Newtonsoft.Json.Linq.JObject.Parse(TestData.BuildCmabRegionFlagDatafile("EU"));
+            datafileJson["experiments"][0]["regionCmab"]["trafficAllocation"] = "all";
+
+            Assert.IsFalse(Validator.ValidateJSONSchema(datafileJson.ToString()));
+        }
+
+        [Test]
+        public void TestValidateJsonSchemaInvalidRegionCmabAttributeIds()
+        {
+            var datafileJson =
+                Newtonsoft.Json.Linq.JObject.Parse(TestData.BuildCmabRegionFlagDatafile("EU"));
+            datafileJson["experiments"][0]["regionCmab"]["attributeIds"] = "7723280020";
+
+            Assert.IsFalse(Validator.ValidateJSONSchema(datafileJson.ToString()));
         }
 
 

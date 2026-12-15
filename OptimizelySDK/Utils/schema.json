@@ -196,6 +196,20 @@
                 "type": "integer"
               }
             }
+          },
+          "regionCmab": {
+            "type": "object",
+            "properties": {
+              "attributeIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "trafficAllocation": {
+                "type": "integer"
+              }
+            }
           }
         },
         "required": [

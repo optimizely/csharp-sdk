@@ -1,5 +1,5 @@
 ﻿/*
- * Copyright 2025, Optimizely
+ * Copyright 2025, 2026, Optimizely
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -89,7 +89,7 @@ namespace OptimizelySDK.Tests.CmabTests
             _mockCmabClient.Verify(
                 c => c.FetchDecision(It.IsAny<string>(), It.IsAny<string>(),
                     It.IsAny<IDictionary<string, object>>(), It.IsAny<string>(),
-                    It.IsAny<TimeSpan?>()), Times.Never);
+                    It.IsAny<TimeSpan?>(), It.IsAny<string>()), Times.Never);
         }
 
         [Test]
@@ -110,7 +110,8 @@ namespace OptimizelySDK.Tests.CmabTests
                     attrs != null && attrs.Count == 1 && attrs.ContainsKey(AGE_ATTRIBUTE_ID) &&
                     (int)attrs[AGE_ATTRIBUTE_ID] == 25),
                 It.IsAny<string>(),
-                It.IsAny<TimeSpan?>())).Returns("varB");
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<string>())).Returns("varB");
 
             var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID,
                 new[] { OptimizelyDecideOption.IGNORE_CMAB_CACHE });
@@ -145,7 +146,8 @@ namespace OptimizelySDK.Tests.CmabTests
                 It.Is<IDictionary<string, object>>(attrs =>
                     attrs.Count == 1 && (int)attrs[AGE_ATTRIBUTE_ID] == 25),
                 It.IsAny<string>(),
-                It.IsAny<TimeSpan?>())).Returns("varNew");
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<string>())).Returns("varNew");
 
             var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID,
                 new[] { OptimizelyDecideOption.RESET_CMAB_CACHE });
@@ -192,7 +194,8 @@ namespace OptimizelySDK.Tests.CmabTests
                 It.Is<IDictionary<string, object>>(attrs =>
                     attrs.Count == 1 && (int)attrs[AGE_ATTRIBUTE_ID] == 25),
                 It.IsAny<string>(),
-                It.IsAny<TimeSpan?>())).Returns("varNew");
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<string>())).Returns("varNew");
 
             var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID,
                 new[] { OptimizelyDecideOption.INVALIDATE_USER_CMAB_CACHE });
@@ -234,7 +237,8 @@ namespace OptimizelySDK.Tests.CmabTests
                 It.Is<IDictionary<string, object>>(attrs =>
                     attrs.Count == 1 && (int)attrs[AGE_ATTRIBUTE_ID] == 25),
                 It.IsAny<string>(),
-                It.IsAny<TimeSpan?>())).Returns("varUpdated");
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<string>())).Returns("varUpdated");
 
             var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
 
@@ -274,7 +278,8 @@ namespace OptimizelySDK.Tests.CmabTests
                                                             (string)attrs[LOCATION_ATTRIBUTE_ID] == "USA" &&
                                                             !attrs.ContainsKey("extra")),
                 It.IsAny<string>(),
-                It.IsAny<TimeSpan?>())).Returns("varFiltered");
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<string>())).Returns("varFiltered");
 
             var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
 
@@ -313,7 +318,8 @@ namespace OptimizelySDK.Tests.CmabTests
                     (int)attrs[AGE_ATTRIBUTE_ID] == 25 &&
                     (string)attrs[LOCATION_ATTRIBUTE_ID] == "USA"),
                 It.IsAny<string>(),
-                It.IsAny<TimeSpan?>())).Returns("varIdBased");
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<string>())).Returns("varIdBased");
 
             var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
 
@@ -334,7 +340,8 @@ namespace OptimizelySDK.Tests.CmabTests
             _mockCmabClient.Setup(c => c.FetchDecision(TEST_RULE_ID, TEST_USER_ID,
                 It.Is<IDictionary<string, object>>(attrs => attrs.Count == 0),
                 It.IsAny<string>(),
-                It.IsAny<TimeSpan?>())).Returns("varDefault");
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<string>())).Returns("varDefault");
 
             var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
 
@@ -367,7 +374,8 @@ namespace OptimizelySDK.Tests.CmabTests
             _mockCmabClient.Setup(c => c.FetchDecision(TEST_RULE_ID, TEST_USER_ID,
                 It.IsAny<IDictionary<string, object>>(),
                 It.IsAny<string>(),
-                It.IsAny<TimeSpan?>())).Returns("varStable");
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<string>())).Returns("varStable");
 
             var firstDecision = _cmabService.GetDecision(projectConfig, firstContext, TEST_RULE_ID);
             Assert.IsNotNull(firstDecision);
@@ -386,7 +394,7 @@ namespace OptimizelySDK.Tests.CmabTests
             Assert.AreEqual("varStable", secondDecision.VariationId);
             _mockCmabClient.Verify(c => c.FetchDecision(TEST_RULE_ID, TEST_USER_ID,
                     It.IsAny<IDictionary<string, object>>(), It.IsAny<string>(),
-                    It.IsAny<TimeSpan?>()),
+                    It.IsAny<TimeSpan?>(), It.IsAny<string>()),
                 Times.Once);
         }
 
@@ -405,7 +413,8 @@ namespace OptimizelySDK.Tests.CmabTests
             _mockCmabClient.Setup(c => c.FetchDecision(TEST_RULE_ID, TEST_USER_ID,
                 It.IsAny<IDictionary<string, object>>(),
                 It.IsAny<string>(),
-                It.IsAny<TimeSpan?>())).Returns("varKey");
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<string>())).Returns("varKey");
 
             var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
             Assert.IsNotNull(decision);
@@ -551,7 +560,8 @@ namespace OptimizelySDK.Tests.CmabTests
                     attrs != null && attrs.Count == 1 && attrs.ContainsKey(AGE_ATTRIBUTE_ID) &&
                     (int)attrs[AGE_ATTRIBUTE_ID] == 25),
                 It.IsAny<string>(),
-                It.IsAny<TimeSpan?>()))
+                It.IsAny<TimeSpan?>(),
+                It.IsAny<string>()))
                 .Returns(() =>
                 {
                     lock (clientCallLock)
@@ -647,6 +657,199 @@ namespace OptimizelySDK.Tests.CmabTests
                 "Different user/rule combinations should generally use different locks");
         }
 
+        [Test]
+        public void RegionCmabPassesConfigRegionToClientOnCacheMiss()
+        {
+            var experiment = CreateExperiment(TEST_RULE_ID, new List<string> { AGE_ATTRIBUTE_ID },
+                useRegion: true);
+            var projectConfig = CreateProjectConfig(TEST_RULE_ID, experiment, CreateAgeAttributeMap(),
+                "EU");
+            var userContext = CreateUserContext(TEST_USER_ID,
+                new Dictionary<string, object> { { "age", 25 } });
+            SetupFetchDecisionForRegion("EU", "varEU");
+
+            var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
+
+            Assert.AreEqual("varEU", decision.VariationId);
+            Assert.IsNotNull(_cmabCache.Lookup(DefaultCmabService.GetCacheKey(TEST_USER_ID, TEST_RULE_ID)));
+            VerifyFetchDecisionRegion("EU", Times.Once());
+        }
+
+        [Test]
+        public void RegionCmabPassesConfigRegionToClientWhenIgnoringCache()
+        {
+            var experiment = CreateExperiment(TEST_RULE_ID, new List<string> { AGE_ATTRIBUTE_ID },
+                useRegion: true);
+            var projectConfig = CreateProjectConfig(TEST_RULE_ID, experiment, CreateAgeAttributeMap(),
+                "EU");
+            var userContext = CreateUserContext(TEST_USER_ID,
+                new Dictionary<string, object> { { "age", 25 } });
+            SetupFetchDecisionForRegion("EU", "varEU");
+
+            var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID,
+                new[] { OptimizelyDecideOption.IGNORE_CMAB_CACHE });
+
+            Assert.AreEqual("varEU", decision.VariationId);
+            Assert.IsNull(_cmabCache.Lookup(DefaultCmabService.GetCacheKey(TEST_USER_ID, TEST_RULE_ID)));
+            VerifyFetchDecisionRegion("EU", Times.Once());
+        }
+
+        [Test]
+        public void RegionCmabPassesNullRegionToClientWhenConfigRegionMissing()
+        {
+            var experiment = CreateExperiment(TEST_RULE_ID, new List<string> { AGE_ATTRIBUTE_ID },
+                useRegion: true);
+            var projectConfig = CreateProjectConfig(TEST_RULE_ID, experiment, CreateAgeAttributeMap());
+            var userContext = CreateUserContext(TEST_USER_ID,
+                new Dictionary<string, object> { { "age", 25 } });
+            SetupFetchDecisionForRegion(null, "varDefault");
+
+            var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
+
+            Assert.AreEqual("varDefault", decision.VariationId);
+            VerifyFetchDecisionRegion(null, Times.Once());
+        }
+
+        [Test]
+        public void DefaultCmabPassesUsRegionToClientRegardlessOfConfigRegion()
+        {
+            var experiment = CreateExperiment(TEST_RULE_ID, new List<string> { AGE_ATTRIBUTE_ID });
+            var projectConfig = CreateProjectConfig(TEST_RULE_ID, experiment, CreateAgeAttributeMap(),
+                "EU");
+            var userContext = CreateUserContext(TEST_USER_ID,
+                new Dictionary<string, object> { { "age", 25 } });
+            SetupFetchDecisionForRegion("US", "varUS");
+
+            var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
+
+            Assert.AreEqual("varUS", decision.VariationId);
+            VerifyFetchDecisionRegion("US", Times.Once());
+        }
+
+        [Test]
+        public void DefaultCmabPassesUsRegionToClientWhenIgnoringCache()
+        {
+            var experiment = CreateExperiment(TEST_RULE_ID, new List<string> { AGE_ATTRIBUTE_ID });
+            var projectConfig = CreateProjectConfig(TEST_RULE_ID, experiment, CreateAgeAttributeMap(),
+                "EU");
+            var userContext = CreateUserContext(TEST_USER_ID,
+                new Dictionary<string, object> { { "age", 25 } });
+            SetupFetchDecisionForRegion("US", "varUS");
+
+            var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID,
+                new[] { OptimizelyDecideOption.IGNORE_CMAB_CACHE });
+
+            Assert.AreEqual("varUS", decision.VariationId);
+            VerifyFetchDecisionRegion("US", Times.Once());
+        }
+
+        [Test]
+        public void ExperimentMissingFromConfigPassesUsRegionToClient()
+        {
+            var projectConfig = CreateProjectConfig(TEST_RULE_ID, null, CreateAgeAttributeMap(),
+                "EU");
+            var userContext = CreateUserContext(TEST_USER_ID,
+                new Dictionary<string, object> { { "age", 25 } });
+            _mockCmabClient.Setup(c => c.FetchDecision(TEST_RULE_ID, TEST_USER_ID,
+                It.Is<IDictionary<string, object>>(attrs => attrs.Count == 0),
+                It.IsAny<string>(),
+                It.IsAny<TimeSpan?>(),
+                "US")).Returns("varUS");
+
+            var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
+
+            Assert.AreEqual("varUS", decision.VariationId);
+            VerifyFetchDecisionRegion("US", Times.Once());
+        }
+
+        [Test]
+        public void RegionCmabServesRepeatDecisionFromCache()
+        {
+            var experiment = CreateExperiment(TEST_RULE_ID, new List<string> { AGE_ATTRIBUTE_ID },
+                useRegion: true);
+            var projectConfig = CreateProjectConfig(TEST_RULE_ID, experiment, CreateAgeAttributeMap(),
+                "EU");
+            var userContext = CreateUserContext(TEST_USER_ID,
+                new Dictionary<string, object> { { "age", 25 } });
+            SetupFetchDecisionForRegion("EU", "varEU");
+
+            var first = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
+            var second = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
+
+            Assert.AreEqual("varEU", first.VariationId);
+            Assert.AreEqual(first.VariationId, second.VariationId);
+            Assert.AreEqual(first.CmabUuid, second.CmabUuid);
+            VerifyFetchDecisionRegion("EU", Times.Once());
+        }
+
+        [Test]
+        public void RegionCmabFiltersAttributesBeforeCallingClient()
+        {
+            var experiment = CreateExperiment(TEST_RULE_ID,
+                new List<string> { AGE_ATTRIBUTE_ID, LOCATION_ATTRIBUTE_ID }, useRegion: true);
+            var attributeMap = new Dictionary<string, AttributeEntity>
+            {
+                { AGE_ATTRIBUTE_ID, new AttributeEntity { Id = AGE_ATTRIBUTE_ID, Key = "age" } },
+                {
+                    LOCATION_ATTRIBUTE_ID,
+                    new AttributeEntity { Id = LOCATION_ATTRIBUTE_ID, Key = "location" }
+                },
+            };
+            var projectConfig = CreateProjectConfig(TEST_RULE_ID, experiment, attributeMap, "EU");
+            var userContext = CreateUserContext(TEST_USER_ID, new Dictionary<string, object>
+            {
+                { "age", 25 },
+                { "location", "USA" },
+                { "extra", "value" },
+            });
+
+            _mockCmabClient.Setup(c => c.FetchDecision(TEST_RULE_ID, TEST_USER_ID,
+                It.Is<IDictionary<string, object>>(attrs =>
+                    attrs.Count == 2 && (int)attrs[AGE_ATTRIBUTE_ID] == 25 &&
+                    (string)attrs[LOCATION_ATTRIBUTE_ID] == "USA" &&
+                    !attrs.ContainsKey("extra")),
+                It.IsAny<string>(),
+                It.IsAny<TimeSpan?>(),
+                "EU")).Returns("varFiltered");
+
+            var decision = _cmabService.GetDecision(projectConfig, userContext, TEST_RULE_ID);
+
+            Assert.AreEqual("varFiltered", decision.VariationId);
+            _mockCmabClient.VerifyAll();
+        }
+
+        private static Dictionary<string, AttributeEntity> CreateAgeAttributeMap()
+        {
+            return new Dictionary<string, AttributeEntity>
+            {
+                { AGE_ATTRIBUTE_ID, new AttributeEntity { Id = AGE_ATTRIBUTE_ID, Key = "age" } },
+            };
+        }
+
+        private void SetupFetchDecisionForRegion(string region, string variationId)
+        {
+            _mockCmabClient.Setup(c => c.FetchDecision(TEST_RULE_ID, TEST_USER_ID,
+                It.Is<IDictionary<string, object>>(attrs =>
+                    attrs.Count == 1 && (int)attrs[AGE_ATTRIBUTE_ID] == 25),
+                It.IsAny<string>(),
+                It.IsAny<TimeSpan?>(),
+                It.Is<string>(r => r == region))).Returns(variationId);
+        }
+
+        private void VerifyFetchDecisionRegion(string region, Times times)
+        {
+            _mockCmabClient.Verify(c => c.FetchDecision(TEST_RULE_ID, TEST_USER_ID,
+                It.IsAny<IDictionary<string, object>>(),
+                It.IsAny<string>(),
+                It.IsAny<TimeSpan?>(),
+                It.Is<string>(r => r == region)), times);
+            _mockCmabClient.Verify(c => c.FetchDecision(It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<IDictionary<string, object>>(),
+                It.IsAny<string>(),
+                It.IsAny<TimeSpan?>(),
+                It.Is<string>(r => r != region)), Times.Never);
+        }
+
         private static ICacheWithRemove<CmabCacheEntry> GetInternalCache(DefaultCmabService service)
         {
             return Reflection.GetFieldValue<ICacheWithRemove<CmabCacheEntry>, DefaultCmabService>(service,
@@ -688,7 +891,7 @@ namespace OptimizelySDK.Tests.CmabTests
         }
 
         private static ProjectConfig CreateProjectConfig(string ruleId, Experiment experiment,
-            Dictionary<string, AttributeEntity> attributeMap
+            Dictionary<string, AttributeEntity> attributeMap, string region = null
         )
         {
             var mockConfig = new Mock<ProjectConfig>();
@@ -701,15 +904,20 @@ namespace OptimizelySDK.Tests.CmabTests
             mockConfig.SetupGet(c => c.ExperimentIdMap).Returns(experimentMap);
             mockConfig.SetupGet(c => c.AttributeIdMap).
                 Returns(attributeMap ?? new Dictionary<string, AttributeEntity>());
+            mockConfig.SetupGet(c => c.Region).Returns(region);
             return mockConfig.Object;
         }
 
-        private static Experiment CreateExperiment(string ruleId, List<string> attributeIds)
+        private static Experiment CreateExperiment(string ruleId, List<string> attributeIds,
+            bool useRegion = false
+        )
         {
             return new Experiment
             {
                 Id = ruleId,
-                Cmab = attributeIds == null ? null : new Entity.Cmab(attributeIds, 10000),
+                Cmab = attributeIds == null ?
+                    null :
+                    new Entity.Cmab(attributeIds, 10000) { UseRegion = useRegion },
             };
         }
     }

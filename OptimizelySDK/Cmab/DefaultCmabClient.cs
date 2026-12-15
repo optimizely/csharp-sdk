@@ -1,5 +1,5 @@
 ﻿/* 
-* Copyright 2025, Optimizely
+* Copyright 2025, 2026, Optimizely
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -59,9 +59,10 @@ namespace OptimizelySDK.Cmab
             string userId,
             IDictionary<string, object> attributes,
             string cmabUuid,
-            TimeSpan? timeout = null)
+            TimeSpan? timeout = null,
+            string region = CmabConstants.DEFAULT_REGION)
         {
-            var url = string.Format(_predictionEndpointTemplate, ruleId);
+            var url = string.Format(GetPredictionEndpointTemplate(region), ruleId);
             var body = BuildRequestBody(ruleId, userId, attributes, cmabUuid);
             var perAttemptTimeout = timeout ?? CmabConstants.MAX_TIMEOUT;
 
@@ -77,17 +78,29 @@ namespace OptimizelySDK.Cmab
             string userId,
             IDictionary<string, object> attributes,
             string cmabUuid,
-            TimeSpan? timeout = null)
+            TimeSpan? timeout = null,
+            string region = CmabConstants.DEFAULT_REGION)
         {
             try
             {
-                return FetchDecisionAsync(ruleId, userId, attributes, cmabUuid, timeout).ConfigureAwait(false).GetAwaiter().GetResult();
+                return FetchDecisionAsync(ruleId, userId, attributes, cmabUuid, timeout, region).ConfigureAwait(false).GetAwaiter().GetResult();
             }
             catch (Exception ex)
             {
                 _errorHandler.HandleError(ex);
                 throw;
             }
+        }
+
+        private string GetPredictionEndpointTemplate(string region)
+        {
+            if (!string.IsNullOrEmpty(_predictionEndpointTemplate))
+            {
+                return _predictionEndpointTemplate;
+            }
+
+            return CmabConstants.GetPredictionUrlTemplate(region) ??
+                   CmabConstants.DEFAULT_PREDICTION_URL_TEMPLATE;
         }
 
         private static StringContent BuildContent(object payload)

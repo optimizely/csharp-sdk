@@ -1,5 +1,5 @@
 ﻿/*
- * Copyright 2017-2023, Optimizely
+ * Copyright 2017-2023, 2026, Optimizely
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,9 +17,13 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Net;
+using System.Net.Http;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using Moq;
+using Moq.Protected;
 using NUnit.Framework;
 using OptimizelySDK.Bucketing;
 using OptimizelySDK.Cmab;
@@ -6307,7 +6311,7 @@ namespace OptimizelySDK.Tests
         }
 
         [Test]
-        public void TestInitializeCmabServiceWithoutCustomEndpointUsesDefault()
+        public void TestInitializeCmabServiceWithoutCustomEndpointLeavesEndpointUnset()
         {
             var configManager = new Mock<ProjectConfigManager>();
             var datafileConfig = DatafileProjectConfig.Create(TestData.Datafile, LoggerMock.Object, ErrorHandlerMock.Object);
@@ -6335,8 +6339,151 @@ namespace OptimizelySDK.Tests
             var actualEndpoint = client?.GetType()
                 .GetField("_predictionEndpointTemplate", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(client) as string;
 
-            Assert.AreEqual(CmabConstants.DEFAULT_PREDICTION_URL_TEMPLATE,
-                actualEndpoint, "Should use default endpoint when no config provided");
+            Assert.IsInstanceOf<DefaultCmabClient>(client);
+            Assert.IsNull(actualEndpoint,
+                "No custom endpoint should be set so the client resolves it from the region");
+        }
+
+        [Test]
+        public void TestDecideRegionCmabUnsupportedRegionWithCustomEndpointSkipsPredictionRequest()
+        {
+            var predictionUrls = new List<string>();
+            var cmabConfig = new CmabConfig().SetPredictionEndpointTemplate(
+                "https://custom.example.com/predict/{0}");
+            var optimizely = CreateCmabRegionOptimizely("AP", "regionCmab", cmabConfig,
+                predictionUrls);
+            const string expectedMessage =
+                "CMAB experiment \"cmab_rule\" is not supported in region \"AP\". Skipping CMAB decision.";
+
+            var decision = optimizely.CreateUserContext(TestUserId).Decide("cmab_region_flag",
+                new[] { OptimizelyDecideOption.INCLUDE_REASONS });
+
+            CollectionAssert.IsEmpty(predictionUrls);
+            Assert.AreEqual("ab_rule", decision.RuleKey);
+            Assert.AreEqual("ab_variation", decision.VariationKey);
+            Assert.IsTrue(decision.Enabled);
+            Assert.Contains(expectedMessage, decision.Reasons);
+            Assert.IsFalse(Array.Exists(decision.Reasons,
+                reason => reason.Contains("Failed to fetch CMAB")));
+            LoggerMock.Verify(l => l.Log(LogLevel.ERROR, expectedMessage), Times.Once);
+        }
+
+        [Test]
+        public void TestDecideRegionCmabEuRegionWithCustomEndpointCallsCustomEndpoint()
+        {
+            var predictionUrls = new List<string>();
+            var cmabConfig = new CmabConfig().SetPredictionEndpointTemplate(
+                "https://custom.example.com/predict/{0}");
+            var optimizely = CreateCmabRegionOptimizely("EU", "regionCmab", cmabConfig,
+                predictionUrls);
+
+            var decision = optimizely.CreateUserContext(TestUserId).Decide("cmab_region_flag");
+
+            CollectionAssert.AreEqual(new[] { "https://custom.example.com/predict/cmab_rule_id" },
+                predictionUrls);
+            Assert.AreEqual("cmab_rule", decision.RuleKey);
+            Assert.AreEqual("cmab_variation", decision.VariationKey);
+        }
+
+        [Test]
+        public void TestDecideRegionCmabEuRegionCallsEuPredictionEndpoint()
+        {
+            var predictionUrls = new List<string>();
+            var optimizely = CreateCmabRegionOptimizely("EU", "regionCmab", null, predictionUrls);
+
+            var decision = optimizely.CreateUserContext(TestUserId).Decide("cmab_region_flag");
+
+            CollectionAssert.AreEqual(
+                new[] { "https://eu.prediction.cmab.optimizely.com/predict/cmab_rule_id" },
+                predictionUrls);
+            Assert.AreEqual("cmab_rule", decision.RuleKey);
+            Assert.AreEqual("cmab_variation", decision.VariationKey);
+        }
+
+        [Test]
+        public void TestDecideRegionCmabMissingRegionCallsDefaultPredictionEndpoint()
+        {
+            var predictionUrls = new List<string>();
+            var optimizely = CreateCmabRegionOptimizely(null, "regionCmab", null, predictionUrls);
+
+            var decision = optimizely.CreateUserContext(TestUserId).Decide("cmab_region_flag");
+
+            CollectionAssert.AreEqual(
+                new[] { "https://prediction.cmab.optimizely.com/predict/cmab_rule_id" },
+                predictionUrls);
+            Assert.AreEqual("cmab_variation", decision.VariationKey);
+        }
+
+        [Test]
+        public void TestDecideDefaultCmabEuRegionCallsDefaultPredictionEndpoint()
+        {
+            var predictionUrls = new List<string>();
+            var optimizely = CreateCmabRegionOptimizely("EU", "cmab", null, predictionUrls);
+
+            var decision = optimizely.CreateUserContext(TestUserId).Decide("cmab_region_flag");
+
+            CollectionAssert.AreEqual(
+                new[] { "https://prediction.cmab.optimizely.com/predict/cmab_rule_id" },
+                predictionUrls);
+            Assert.AreEqual("cmab_variation", decision.VariationKey);
+        }
+
+        [Test]
+        public void TestDecideDefaultCmabUnsupportedRegionCallsDefaultPredictionEndpoint()
+        {
+            var predictionUrls = new List<string>();
+            var optimizely = CreateCmabRegionOptimizely("AP", "cmab", null, predictionUrls);
+
+            var decision = optimizely.CreateUserContext(TestUserId).Decide("cmab_region_flag");
+
+            CollectionAssert.AreEqual(
+                new[] { "https://prediction.cmab.optimizely.com/predict/cmab_rule_id" },
+                predictionUrls);
+            Assert.AreEqual("cmab_rule", decision.RuleKey);
+            Assert.AreEqual("cmab_variation", decision.VariationKey);
+        }
+
+        private Optimizely CreateCmabRegionOptimizely(string region, string cmabProperty,
+            CmabConfig cmabConfig, List<string> predictionUrls
+        )
+        {
+            var config = DatafileProjectConfig.Create(
+                TestData.BuildCmabRegionFlagDatafile(region, cmabProperty), LoggerMock.Object,
+                ErrorHandlerMock.Object);
+            var optimizely = new Optimizely(
+                configManager: new FallbackProjectConfigManager(config),
+                eventDispatcher: EventDispatcherMock.Object,
+                logger: LoggerMock.Object,
+                errorHandler: ErrorHandlerMock.Object,
+                cmabConfig: cmabConfig
+            );
+
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+            handler.Protected()
+                .Setup<Task<HttpResponseMessage>>("SendAsync",
+                    ItExpr.IsAny<HttpRequestMessage>(),
+                    ItExpr.IsAny<CancellationToken>())
+                .Returns((HttpRequestMessage request, CancellationToken _) =>
+                {
+                    predictionUrls.Add(request.RequestUri.ToString());
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            "{\"predictions\":[{\"variation_id\":\"cmab_variation_id\"}]}"),
+                    });
+                });
+
+            const BindingFlags privateInstance = BindingFlags.NonPublic | BindingFlags.Instance;
+            var decisionService = typeof(Optimizely).GetField("DecisionService", privateInstance)
+                .GetValue(optimizely);
+            var cmabService = typeof(DecisionService).GetField("CmabService", privateInstance)
+                .GetValue(decisionService);
+            var cmabClient = typeof(DefaultCmabService).GetField("_cmabClient", privateInstance)
+                .GetValue(cmabService);
+            typeof(DefaultCmabClient).GetField("_httpClient", privateInstance)
+                .SetValue(cmabClient, new HttpClient(handler.Object));
+
+            return optimizely;
         }
 
         #endregion

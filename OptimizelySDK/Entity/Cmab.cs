@@ -1,5 +1,5 @@
 ﻿/* 
- * Copyright 2025, Optimizely
+ * Copyright 2025, 2026, Optimizely
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,6 +37,13 @@ namespace OptimizelySDK.Entity
         /// </summary>
         [JsonProperty("trafficAllocation")]
         public int TrafficAllocation { get; set; }
+
+        /// <summary>
+        /// True when the experiment runs in the account's region (datafile <c>regionCmab</c>)
+        /// rather than the default region (datafile <c>cmab</c>).
+        /// </summary>
+        [JsonIgnore]
+        public bool UseRegion { get; set; }
 
         /// <summary>
         /// Initializes a new instance of the Cmab class with specified values.

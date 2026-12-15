@@ -1,5 +1,5 @@
 ﻿/* 
- * Copyright 2017-2020, 2022-2023 Optimizely
+ * Copyright 2017-2020, 2022-2023, 2026 Optimizely
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -136,6 +136,74 @@ namespace OptimizelySDK.Tests
 
             @event["uuid"] = guid;
             @event["timestamp"] = timeStamp;
+        }
+
+        // Flag "cmab_region_flag": CMAB rule "cmab_rule", then "ab_rule" bucketing everyone.
+        public static string BuildCmabRegionFlagDatafile(string region,
+            string cmabProperty = "regionCmab"
+        )
+        {
+            var datafile = JObject.Parse(@"{
+                ""version"": ""4"",
+                ""revision"": ""1"",
+                ""projectId"": ""cmab_region_project"",
+                ""accountId"": ""12345"",
+                ""attributes"": [],
+                ""audiences"": [],
+                ""events"": [],
+                ""groups"": [],
+                ""rollouts"": [],
+                ""experiments"": [
+                    {
+                        ""id"": ""cmab_rule_id"",
+                        ""key"": ""cmab_rule"",
+                        ""layerId"": ""cmab_layer"",
+                        ""status"": ""Running"",
+                        ""audienceIds"": [],
+                        ""forcedVariations"": {},
+                        ""trafficAllocation"": [],
+                        ""variations"": [
+                            { ""id"": ""cmab_variation_id"", ""key"": ""cmab_variation"", ""featureEnabled"": true }
+                        ]
+                    },
+                    {
+                        ""id"": ""ab_rule_id"",
+                        ""key"": ""ab_rule"",
+                        ""layerId"": ""ab_layer"",
+                        ""status"": ""Running"",
+                        ""audienceIds"": [],
+                        ""forcedVariations"": {},
+                        ""trafficAllocation"": [
+                            { ""entityId"": ""ab_variation_id"", ""endOfRange"": 10000 }
+                        ],
+                        ""variations"": [
+                            { ""id"": ""ab_variation_id"", ""key"": ""ab_variation"", ""featureEnabled"": true }
+                        ]
+                    }
+                ],
+                ""featureFlags"": [
+                    {
+                        ""id"": ""cmab_region_flag_id"",
+                        ""key"": ""cmab_region_flag"",
+                        ""rolloutId"": """",
+                        ""experimentIds"": [""cmab_rule_id"", ""ab_rule_id""],
+                        ""variables"": []
+                    }
+                ]
+            }");
+
+            datafile["experiments"][0][cmabProperty] = new JObject
+            {
+                ["attributeIds"] = new JArray(),
+                ["trafficAllocation"] = 10000,
+            };
+
+            if (region != null)
+            {
+                datafile["region"] = region;
+            }
+
+            return datafile.ToString();
         }
     }
 }

@@ -1,5 +1,5 @@
 ﻿/*
- * Copyright 2019-2023, Optimizely
+ * Copyright 2019-2023, 2026, Optimizely
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -385,6 +385,8 @@ namespace OptimizelySDK.Config
 
             foreach (var experiment in _ExperimentIdMap.Values)
             {
+                experiment.ResolveRegionCmab();
+
                 _VariationKeyMap[experiment.Key] = new Dictionary<string, Variation>();
                 _VariationIdMap[experiment.Key] = new Dictionary<string, Variation>();
                 _VariationIdMapByExperimentId[experiment.Id] = new Dictionary<string, Variation>();

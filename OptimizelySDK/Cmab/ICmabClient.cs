@@ -1,5 +1,5 @@
 ﻿/* 
-* Copyright 2025, Optimizely
+* Copyright 2025, 2026, Optimizely
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -30,12 +30,14 @@ namespace OptimizelySDK.Cmab
         /// Fetch a decision (variation id) from CMAB prediction service.
         /// Throws on failure (network/non-2xx/invalid response/exhausted retries).
         /// </summary>
+        /// <param name="region">Selects the prediction endpoint when no custom endpoint is configured.</param>
         /// <returns>Variation ID as string.</returns>
         string FetchDecision(
             string ruleId,
             string userId,
             IDictionary<string, object> attributes,
             string cmabUuid,
-            TimeSpan? timeout = null);
+            TimeSpan? timeout = null,
+            string region = CmabConstants.DEFAULT_REGION);
     }
 }
