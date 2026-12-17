@@ -186,6 +186,8 @@ namespace OptimizelySDK.Config
             }
 
             var encoding = System.Text.Encoding.ASCII;
+            // Reading the HTTP response Stream from HttpWebResponse, not a filesystem path.
+            // nosemgrep
             using (var reader = new System.IO.StreamReader(result.GetResponseStream(), encoding))
             {
                 var responseText = reader.ReadToEnd();
