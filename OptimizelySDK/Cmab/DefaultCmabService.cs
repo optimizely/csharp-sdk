@@ -1,5 +1,5 @@
 ﻿/* 
-* Copyright 2025, Optimizely
+* Copyright 2025, 2026, Optimizely
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -150,11 +150,13 @@ namespace OptimizelySDK.Cmab
         {
             var optionSet = options ?? new OptimizelyDecideOption[0];
             var filteredAttributes = FilterAttributes(projectConfig, userContext, ruleId);
+            var useRegion = UsesRegion(projectConfig, ruleId);
 
             if (optionSet.Contains(OptimizelyDecideOption.IGNORE_CMAB_CACHE))
             {
                 _logger.Log(LogLevel.DEBUG, "Ignoring CMAB cache.");
-                return FetchDecision(ruleId, userContext.GetUserId(), filteredAttributes);
+                return FetchDecision(ruleId, userContext.GetUserId(), filteredAttributes,
+                    useRegion, projectConfig.Region);
             }
 
             if (optionSet.Contains(OptimizelyDecideOption.RESET_CMAB_CACHE))
@@ -187,7 +189,8 @@ namespace OptimizelySDK.Cmab
 
             }
 
-            var cmabDecision = FetchDecision(ruleId, userContext.GetUserId(), filteredAttributes);
+            var cmabDecision = FetchDecision(ruleId, userContext.GetUserId(), filteredAttributes,
+                useRegion, projectConfig.Region);
 
             _cmabCache.Save(cacheKey, new CmabCacheEntry
             {
@@ -205,14 +208,27 @@ namespace OptimizelySDK.Cmab
         /// <param name="ruleId">The experiment/rule ID.</param>
         /// <param name="userId">The user ID.</param>
         /// <param name="attributes">The filtered user attributes to send to the CMAB service.</param>
+        /// <param name="useRegion">Whether the experiment runs in the account's region.</param>
+        /// <param name="region">The project config region, passed to the client only when useRegion is true.</param>
         /// <returns>A new CmabDecision with the assigned variation and generated UUID.</returns>
         private CmabDecision FetchDecision(string ruleId,
             string userId,
-            UserAttributes attributes)
+            UserAttributes attributes,
+            bool useRegion,
+            string region)
         {
             var cmabUuid = Guid.NewGuid().ToString();
-            var variationId = _cmabClient.FetchDecision(ruleId, userId, attributes, cmabUuid);
+            var variationId = useRegion
+                ? _cmabClient.FetchDecision(ruleId, userId, attributes, cmabUuid, region: region)
+                : _cmabClient.FetchDecision(ruleId, userId, attributes, cmabUuid);
             return new CmabDecision(variationId, cmabUuid);
+        }
+
+        private static bool UsesRegion(ProjectConfig projectConfig, string ruleId)
+        {
+            return projectConfig.ExperimentIdMap != null &&
+                   projectConfig.ExperimentIdMap.TryGetValue(ruleId, out var experiment) &&
+                   experiment?.Cmab?.UseRegion == true;
         }
 
         /// <summary>

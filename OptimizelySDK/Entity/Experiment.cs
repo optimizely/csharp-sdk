@@ -64,6 +64,19 @@ namespace OptimizelySDK.Entity
         [JsonProperty("cmab")]
         public Cmab Cmab { get; set; }
 
+        [JsonProperty("regionCmab")]
+        private Cmab RegionCmab { get; set; }
+
+        internal void ResolveRegionCmab()
+        {
+            if (RegionCmab != null)
+            {
+                Cmab = RegionCmab;
+                Cmab.UseRegion = true;
+                RegionCmab = null;
+            }
+        }
+
         /// <summary>
         /// Determin if user is forced variation of experiment
         /// </summary>

@@ -1,5 +1,5 @@
 ﻿/* 
-* Copyright 2025, Optimizely
+* Copyright 2025, 2026, Optimizely
 *
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
@@ -274,7 +274,8 @@ namespace OptimizelySDK.Tests.CmabTests
                         attrs.Count == 1 && attrs.ContainsKey("age_attr_id") &&
                         (int)attrs["age_attr_id"] == 25),
                     It.IsAny<string>(),
-                    It.IsAny<TimeSpan?>()))
+                    It.IsAny<TimeSpan?>(),
+                    It.IsAny<string>()))
                 .Returns(VARIATION_A_ID);
 
             var cache = new LruCache<CmabCacheEntry>(maxSize: 10,
@@ -302,7 +303,8 @@ namespace OptimizelySDK.Tests.CmabTests
                     It.Is<IDictionary<string, object>>(attrs =>
                         attrs.Count == 1 && (int)attrs["age_attr_id"] == 25),
                     It.IsAny<string>(),
-                    It.IsAny<TimeSpan?>()),
+                    It.IsAny<TimeSpan?>(),
+                    It.IsAny<string>()),
                 Times.Once);
         }
 
@@ -336,7 +338,8 @@ namespace OptimizelySDK.Tests.CmabTests
                     TEST_USER_ID,
                     It.Is<IDictionary<string, object>>(attrs => attrs.ContainsKey("age_attr_id")),
                     It.IsAny<string>(),
-                    It.IsAny<TimeSpan?>()))
+                    It.IsAny<TimeSpan?>(),
+                    It.IsAny<string>()))
                 .Returns(VARIATION_A_ID);
 
             var cache = new LruCache<CmabCacheEntry>(maxSize: 10,
@@ -366,7 +369,8 @@ namespace OptimizelySDK.Tests.CmabTests
                     It.Is<IDictionary<string, object>>(attrs =>
                         attrs.ContainsKey("age_attr_id") && (int)attrs["age_attr_id"] == 25),
                     It.IsAny<string>(),
-                    It.IsAny<TimeSpan?>()),
+                    It.IsAny<TimeSpan?>(),
+                    It.IsAny<string>()),
                 Times.Once);
             cmabClientMock.Verify(c => c.FetchDecision(
                     TEST_EXPERIMENT_ID,
@@ -374,7 +378,8 @@ namespace OptimizelySDK.Tests.CmabTests
                     It.Is<IDictionary<string, object>>(attrs =>
                         attrs.ContainsKey("age_attr_id") && (int)attrs["age_attr_id"] == 30),
                     It.IsAny<string>(),
-                    It.IsAny<TimeSpan?>()),
+                    It.IsAny<TimeSpan?>(),
+                    It.IsAny<string>()),
                 Times.Once);
         }
 
@@ -493,7 +498,8 @@ namespace OptimizelySDK.Tests.CmabTests
                         (string)attrs["location_attr_id"] == "USA" &&
                         !attrs.ContainsKey("extra")),
                     It.IsAny<string>(),
-                    It.IsAny<TimeSpan?>()))
+                    It.IsAny<TimeSpan?>(),
+                    It.IsAny<string>()))
                 .Returns(VARIATION_A_ID);
 
             var cache = new LruCache<CmabCacheEntry>(maxSize: 10,
@@ -543,7 +549,8 @@ namespace OptimizelySDK.Tests.CmabTests
                     TEST_USER_ID,
                     It.Is<IDictionary<string, object>>(attrs => attrs.Count == 0),
                     It.IsAny<string>(),
-                    It.IsAny<TimeSpan?>()))
+                    It.IsAny<TimeSpan?>(),
+                    It.IsAny<string>()))
                 .Returns(VARIATION_A_ID);
 
             var cache = new LruCache<CmabCacheEntry>(maxSize: 10,
@@ -601,13 +608,212 @@ namespace OptimizelySDK.Tests.CmabTests
             ), Times.Never);
         }
 
+        [Test]
+        public void TestGetVariationRegionCmabUnsupportedRegionSkipsCmabDecision()
+        {
+            var experiment = CreateCmabExperiment(TEST_EXPERIMENT_ID, TEST_EXPERIMENT_KEY, 10000,
+                useRegion: true);
+            var userContext = _optimizely.CreateUserContext(TEST_USER_ID);
+            var mockConfig = CreateMockConfig(experiment, null, region: "AP");
+            const string expectedMessage =
+                "CMAB experiment \"test_experiment\" is not supported in region \"AP\". Skipping CMAB decision.";
+
+            var result = _decisionService.GetVariation(experiment, userContext, mockConfig.Object);
+
+            Assert.IsNotNull(result.ResultObject);
+            Assert.IsNull(result.ResultObject.Variation);
+            Assert.IsNull(result.ResultObject.CmabUuid);
+            Assert.IsFalse(result.ResultObject.Error);
+            Assert.Contains(expectedMessage, result.DecisionReasons.ToReport(true));
+            CollectionAssert.IsEmpty(result.DecisionReasons.ToReport());
+            _loggerMock.Verify(l => l.Log(LogLevel.ERROR, expectedMessage), Times.Once);
+            _cmabServiceMock.Verify(c => c.GetDecision(
+                It.IsAny<ProjectConfig>(),
+                It.IsAny<OptimizelyUserContext>(),
+                It.IsAny<string>(),
+                It.IsAny<OptimizelyDecideOption[]>()
+            ), Times.Never);
+            _bucketerMock.Verify(b => b.BucketToEntityId(
+                It.IsAny<ProjectConfig>(),
+                It.IsAny<ExperimentCore>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<IEnumerable<TrafficAllocation>>()
+            ), Times.Never);
+        }
+
+        [Test]
+        public void TestGetVariationRegionCmabEuRegionCallsCmabService()
+        {
+            AssertCmabServiceCalledForRegion("EU", useRegion: true);
+        }
+
+        [Test]
+        public void TestGetVariationRegionCmabLowercaseEuRegionCallsCmabService()
+        {
+            AssertCmabServiceCalledForRegion("eu", useRegion: true);
+        }
+
+        [Test]
+        public void TestGetVariationRegionCmabUsRegionCallsCmabService()
+        {
+            AssertCmabServiceCalledForRegion("US", useRegion: true);
+        }
+
+        [Test]
+        public void TestGetVariationRegionCmabLowercaseUsRegionCallsCmabService()
+        {
+            AssertCmabServiceCalledForRegion("us", useRegion: true);
+        }
+
+        [Test]
+        public void TestGetVariationRegionCmabMissingRegionCallsCmabService()
+        {
+            AssertCmabServiceCalledForRegion(null, useRegion: true);
+        }
+
+        [Test]
+        public void TestGetVariationRegionCmabEmptyRegionCallsCmabService()
+        {
+            AssertCmabServiceCalledForRegion(string.Empty, useRegion: true);
+        }
+
+        [Test]
+        public void TestGetVariationDefaultCmabUnsupportedRegionCallsCmabService()
+        {
+            AssertCmabServiceCalledForRegion("AP", useRegion: false);
+        }
+
+        [Test]
+        public void TestGetVariationForFeatureRegionCmabUnsupportedRegionFallsThroughToNextRule()
+        {
+            const string expectedMessage =
+                "CMAB experiment \"cmab_rule\" is not supported in region \"AP\". Skipping CMAB decision.";
+
+            var result = GetCmabRegionFlagDecision("AP", "regionCmab");
+
+            var decision = result.ResultObject;
+            Assert.IsNotNull(decision);
+            Assert.AreEqual("ab_rule", decision.Experiment.Key);
+            Assert.AreEqual("ab_variation", decision.Variation.Key);
+            Assert.AreEqual(FeatureDecision.DECISION_SOURCE_FEATURE_TEST, decision.Source);
+            Assert.IsFalse(decision.Error);
+            Assert.IsNull(decision.CmabUuid);
+            Assert.Contains(expectedMessage, result.DecisionReasons.ToReport(true));
+            CollectionAssert.IsEmpty(result.DecisionReasons.ToReport());
+            _loggerMock.Verify(l => l.Log(LogLevel.ERROR, expectedMessage), Times.Once);
+            _cmabServiceMock.Verify(c => c.GetDecision(
+                It.IsAny<ProjectConfig>(),
+                It.IsAny<OptimizelyUserContext>(),
+                It.IsAny<string>(),
+                It.IsAny<OptimizelyDecideOption[]>()
+            ), Times.Never);
+        }
+
+        [Test]
+        public void TestGetVariationForFeatureRegionCmabEuRegionUsesCmabDecision()
+        {
+            _cmabServiceMock.Setup(c => c.GetDecision(
+                It.IsAny<ProjectConfig>(),
+                It.IsAny<OptimizelyUserContext>(),
+                "cmab_rule_id",
+                It.IsAny<OptimizelyDecideOption[]>()
+            )).Returns(new CmabDecision("cmab_variation_id", TEST_CMAB_UUID));
+
+            var decision = GetCmabRegionFlagDecision("EU", "regionCmab").ResultObject;
+
+            Assert.AreEqual("cmab_rule", decision.Experiment.Key);
+            Assert.AreEqual("cmab_variation", decision.Variation.Key);
+            Assert.AreEqual(TEST_CMAB_UUID, decision.CmabUuid);
+            Assert.IsFalse(decision.Error);
+            _cmabServiceMock.Verify(c => c.GetDecision(
+                It.Is<ProjectConfig>(config => config.Region == "EU"),
+                It.IsAny<OptimizelyUserContext>(),
+                "cmab_rule_id",
+                It.IsAny<OptimizelyDecideOption[]>()
+            ), Times.Once);
+        }
+
+        [Test]
+        public void TestGetVariationForFeatureDefaultCmabUnsupportedRegionUsesCmabDecision()
+        {
+            _cmabServiceMock.Setup(c => c.GetDecision(
+                It.IsAny<ProjectConfig>(),
+                It.IsAny<OptimizelyUserContext>(),
+                "cmab_rule_id",
+                It.IsAny<OptimizelyDecideOption[]>()
+            )).Returns(new CmabDecision("cmab_variation_id", TEST_CMAB_UUID));
+
+            var decision = GetCmabRegionFlagDecision("AP", "cmab").ResultObject;
+
+            Assert.AreEqual("cmab_rule", decision.Experiment.Key);
+            Assert.AreEqual("cmab_variation", decision.Variation.Key);
+            Assert.AreEqual(TEST_CMAB_UUID, decision.CmabUuid);
+            _cmabServiceMock.Verify(c => c.GetDecision(
+                It.IsAny<ProjectConfig>(),
+                It.IsAny<OptimizelyUserContext>(),
+                "cmab_rule_id",
+                It.IsAny<OptimizelyDecideOption[]>()
+            ), Times.Once);
+        }
+
         #region Helper Methods
+
+        private void AssertCmabServiceCalledForRegion(string region, bool useRegion)
+        {
+            var experiment = CreateCmabExperiment(TEST_EXPERIMENT_ID, TEST_EXPERIMENT_KEY, 10000,
+                useRegion: useRegion);
+            var variation = new Variation { Id = VARIATION_A_ID, Key = VARIATION_A_KEY };
+            var userContext = _optimizely.CreateUserContext(TEST_USER_ID);
+            var mockConfig = CreateMockConfig(experiment, variation, region: region);
+
+            _bucketerMock.Setup(b => b.BucketToEntityId(
+                It.IsAny<ProjectConfig>(),
+                It.IsAny<ExperimentCore>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<IEnumerable<TrafficAllocation>>()
+            )).Returns(Result<string>.NewResult("$", new DecisionReasons()));
+
+            _cmabServiceMock.Setup(c => c.GetDecision(
+                It.IsAny<ProjectConfig>(),
+                It.IsAny<OptimizelyUserContext>(),
+                TEST_EXPERIMENT_ID,
+                It.IsAny<OptimizelyDecideOption[]>()
+            )).Returns(new CmabDecision(VARIATION_A_ID, TEST_CMAB_UUID));
+
+            var result = _decisionService.GetVariation(experiment, userContext, mockConfig.Object);
+
+            Assert.AreEqual(VARIATION_A_KEY, result.ResultObject.Variation.Key);
+            Assert.AreEqual(TEST_CMAB_UUID, result.ResultObject.CmabUuid);
+            _cmabServiceMock.Verify(c => c.GetDecision(
+                It.IsAny<ProjectConfig>(),
+                It.IsAny<OptimizelyUserContext>(),
+                TEST_EXPERIMENT_ID,
+                It.IsAny<OptimizelyDecideOption[]>()
+            ), Times.Once);
+            _loggerMock.Verify(l => l.Log(LogLevel.ERROR,
+                It.Is<string>(message => message.Contains("is not supported in region"))), Times.Never);
+        }
+
+        private Result<FeatureDecision> GetCmabRegionFlagDecision(string region, string cmabProperty)
+        {
+            var config = DatafileProjectConfig.Create(
+                TestData.BuildCmabRegionFlagDatafile(region, cmabProperty), _loggerMock.Object,
+                _errorHandlerMock.Object);
+            var decisionService = new DecisionService(new Bucketer(_loggerMock.Object),
+                _errorHandlerMock.Object, null, _loggerMock.Object, _cmabServiceMock.Object);
+            var userContext = _optimizely.CreateUserContext(TEST_USER_ID);
+
+            return decisionService.GetVariationForFeature(
+                config.GetFeatureFlagFromKey("cmab_region_flag"), userContext, config);
+        }
 
         /// <summary>
         /// Creates a CMAB experiment for testing
         /// </summary>
         private Experiment CreateCmabExperiment(string id, string key, int trafficAllocation,
-            List<string> attributeIds = null)
+            List<string> attributeIds = null, bool useRegion = false)
         {
             return new Experiment
             {
@@ -618,6 +824,9 @@ namespace OptimizelySDK.Tests.CmabTests
                 TrafficAllocation = new TrafficAllocation[0],
                 ForcedVariations = new Dictionary<string, string>(), // UserIdToKeyVariations is an alias for this
                 Cmab = new Entity.Cmab(attributeIds ?? new List<string>(), trafficAllocation)
+                {
+                    UseRegion = useRegion,
+                },
             };
         }
 
@@ -625,9 +834,10 @@ namespace OptimizelySDK.Tests.CmabTests
         /// Creates a mock ProjectConfig with the experiment and variation
         /// </summary>
         private Mock<ProjectConfig> CreateMockConfig(Experiment experiment, Variation variation,
-            Dictionary<string, AttributeEntity> attributeMap = null)
+            Dictionary<string, AttributeEntity> attributeMap = null, string region = null)
         {
             var mockConfig = new Mock<ProjectConfig>();
+            mockConfig.Setup(c => c.Region).Returns(region);
 
             var experimentMap = new Dictionary<string, Experiment>
             {

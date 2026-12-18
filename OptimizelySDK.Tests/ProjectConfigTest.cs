@@ -1,5 +1,5 @@
 ﻿/*
- * Copyright 2017-2023, Optimizely
+ * Copyright 2017-2023, 2026, Optimizely
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -1458,6 +1458,143 @@ namespace OptimizelySDK.Tests
             var experimentWithoutCmab = projectConfig.GetExperimentFromKey("paused_experiment");
 
             Assert.IsNull(experimentWithoutCmab.Cmab);
+        }
+
+        [Test]
+        public void TestRegionCmabFieldPopulatesCmabWithUseRegion()
+        {
+            var datafileJson = JObject.Parse(TestData.Datafile);
+            var experimentJson = GetExperimentJson(datafileJson, "test_experiment");
+            experimentJson["regionCmab"] = BuildCmabJson(4000, "7723280020", "7723348204");
+            experimentJson["trafficAllocation"] = new JArray();
+
+            var projectConfig = DatafileProjectConfig.Create(datafileJson.ToString(),
+                LoggerMock.Object, ErrorHandlerMock.Object);
+            var experimentByKey = projectConfig.GetExperimentFromKey("test_experiment");
+            var experimentById = projectConfig.ExperimentIdMap["7716830082"];
+
+            foreach (var experiment in new[] { experimentByKey, experimentById })
+            {
+                Assert.IsNotNull(experiment.Cmab);
+                Assert.IsTrue(experiment.Cmab.UseRegion);
+                Assert.AreEqual(2, experiment.Cmab.AttributeIds.Count);
+                Assert.Contains("7723280020", experiment.Cmab.AttributeIds);
+                Assert.Contains("7723348204", experiment.Cmab.AttributeIds);
+                Assert.AreEqual(4000, experiment.Cmab.TrafficAllocation);
+            }
+
+            Assert.IsNull(projectConfig.GetExperimentFromKey("paused_experiment").Cmab);
+        }
+
+        [Test]
+        public void TestCmabFieldSetsUseRegionFalse()
+        {
+            var datafileJson = JObject.Parse(TestData.Datafile);
+            GetExperimentJson(datafileJson, "test_experiment")["cmab"] =
+                BuildCmabJson(4000, "7723280020");
+
+            var projectConfig = DatafileProjectConfig.Create(datafileJson.ToString(),
+                LoggerMock.Object, ErrorHandlerMock.Object);
+            var experiment = projectConfig.GetExperimentFromKey("test_experiment");
+
+            Assert.IsNotNull(experiment.Cmab);
+            Assert.IsFalse(experiment.Cmab.UseRegion);
+            Assert.AreEqual(new List<string> { "7723280020" }, experiment.Cmab.AttributeIds);
+            Assert.AreEqual(4000, experiment.Cmab.TrafficAllocation);
+        }
+
+        [Test]
+        public void TestRegionCmabTakesPrecedenceOverCmab()
+        {
+            var datafileJson = JObject.Parse(TestData.Datafile);
+            var experimentJson = GetExperimentJson(datafileJson, "test_experiment");
+            experimentJson["cmab"] = BuildCmabJson(1000, "7723340004");
+            experimentJson["regionCmab"] = BuildCmabJson(5000, "7723280020");
+
+            var projectConfig = DatafileProjectConfig.Create(datafileJson.ToString(),
+                LoggerMock.Object, ErrorHandlerMock.Object);
+            var experiment = projectConfig.ExperimentIdMap["7716830082"];
+
+            Assert.IsNotNull(experiment.Cmab);
+            Assert.IsTrue(experiment.Cmab.UseRegion);
+            Assert.AreEqual(new List<string> { "7723280020" }, experiment.Cmab.AttributeIds);
+            Assert.AreEqual(5000, experiment.Cmab.TrafficAllocation);
+        }
+
+        [Test]
+        public void TestExperimentWithoutCmabFieldsHasNullCmab()
+        {
+            var projectConfig = DatafileProjectConfig.Create(TestData.Datafile,
+                LoggerMock.Object, ErrorHandlerMock.Object);
+
+            foreach (var experiment in projectConfig.ExperimentIdMap.Values)
+            {
+                Assert.IsNull(experiment.Cmab, $"Experiment {experiment.Key} should have no CMAB");
+            }
+        }
+
+        [Test]
+        public void TestRegionCmabInGroupExperimentIsResolved()
+        {
+            var datafileJson = JObject.Parse(TestData.Datafile);
+            var groupExperiments = (JArray)datafileJson["groups"][0]["experiments"];
+            var regionCmabExperimentJson = (JObject)groupExperiments.First(e =>
+                (string)e["key"] == "group_experiment_1");
+            var cmabExperimentJson = (JObject)groupExperiments.First(e =>
+                (string)e["key"] == "group_experiment_2");
+            regionCmabExperimentJson["regionCmab"] = BuildCmabJson(6000, "7723280020");
+            cmabExperimentJson["cmab"] = BuildCmabJson(3000, "7723340004");
+
+            var projectConfig = DatafileProjectConfig.Create(datafileJson.ToString(),
+                LoggerMock.Object, ErrorHandlerMock.Object);
+
+            foreach (var experiment in new[]
+                     {
+                         projectConfig.ExperimentIdMap["7723330021"],
+                         projectConfig.GetExperimentFromKey("group_experiment_1"),
+                     })
+            {
+                Assert.AreEqual("7722400015", experiment.GroupId);
+                Assert.IsNotNull(experiment.Cmab);
+                Assert.IsTrue(experiment.Cmab.UseRegion);
+                Assert.AreEqual(new List<string> { "7723280020" }, experiment.Cmab.AttributeIds);
+                Assert.AreEqual(6000, experiment.Cmab.TrafficAllocation);
+            }
+
+            var cmabExperiment = projectConfig.GetExperimentFromKey("group_experiment_2");
+            Assert.IsNotNull(cmabExperiment.Cmab);
+            Assert.IsFalse(cmabExperiment.Cmab.UseRegion);
+            Assert.AreEqual(3000, cmabExperiment.Cmab.TrafficAllocation);
+        }
+
+        [Test]
+        public void TestRegionParsedFromDatafile()
+        {
+            var datafileJson = JObject.Parse(TestData.Datafile);
+            datafileJson["region"] = "EU";
+
+            var configWithRegion = DatafileProjectConfig.Create(datafileJson.ToString(),
+                LoggerMock.Object, ErrorHandlerMock.Object);
+            var configWithoutRegion = DatafileProjectConfig.Create(TestData.Datafile,
+                LoggerMock.Object, ErrorHandlerMock.Object);
+
+            Assert.AreEqual("EU", configWithRegion.Region);
+            Assert.IsNull(configWithoutRegion.Region);
+        }
+
+        private static JObject GetExperimentJson(JObject datafileJson, string experimentKey)
+        {
+            return (JObject)((JArray)datafileJson["experiments"]).First(e =>
+                (string)e["key"] == experimentKey);
+        }
+
+        private static JObject BuildCmabJson(int trafficAllocation, params string[] attributeIds)
+        {
+            return new JObject
+            {
+                ["attributeIds"] = new JArray(attributeIds),
+                ["trafficAllocation"] = trafficAllocation,
+            };
         }
 
         #region Feature Rollout Tests

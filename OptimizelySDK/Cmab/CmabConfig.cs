@@ -1,5 +1,5 @@
 ﻿/*
- * Copyright 2025, Optimizely
+ * Copyright 2025, 2026, Optimizely
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,8 +45,10 @@ namespace OptimizelySDK
 
         /// <summary>
         ///     Gets or sets the prediction endpoint URL template for CMAB requests.
+        ///     When not set, CMAB experiments use the default endpoint and regional CMAB
+        ///     experiments use the endpoint for the datafile region.
         /// </summary>
-        public string PredictionEndpointTemplate { get; private set; } = CmabConstants.DEFAULT_PREDICTION_URL_TEMPLATE;
+        public string PredictionEndpointTemplate { get; private set; }
 
         /// <summary>
         ///     Sets the maximum number of entries in the CMAB cache.

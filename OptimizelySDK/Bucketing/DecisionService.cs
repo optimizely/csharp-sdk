@@ -291,6 +291,14 @@ namespace OptimizelySDK.Bucketing
             var reasons = new DecisionReasons();
             var userId = user.GetUserId();
 
+            if (experiment.Cmab.UseRegion && !CmabConstants.IsSupportedRegion(config.Region))
+            {
+                Logger.Log(LogLevel.ERROR, reasons.AddInfo(CmabConstants.CMAB_UNSUPPORTED_REGION,
+                    experiment.Key, config.Region));
+                return Result<VariationDecisionResult>.NewResult(
+                    new VariationDecisionResult(null), reasons);
+            }
+
             // dummy traffic allocation for CMAB
             var cmabTrafficAllocation = new List<TrafficAllocation>
             {
